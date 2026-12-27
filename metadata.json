@@ -1,0 +1,6 @@
+{
+  "name": "GAPMAN",
+  "description": "Multi-currency international marketing & trade ledger for NGN, CNY, and USD with real-time conversion rates and compliance verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

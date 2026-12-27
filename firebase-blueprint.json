@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user workspace profile for GAPMAN international marketing ledger.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Workspace display name (defaults to Gapman or Google profile name)."
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Marketing or trading business entity name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional verified Google account email."
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "enum": ["NGN", "CNY", "USD"],
+          "description": "Primary display currency for aggregated portfolio totals."
+        },
+        "kycStatus": {
+          "type": "string",
+          "enum": ["UNVERIFIED", "PENDING"],
+          "description": "Compliance verification lifecycle state (client may submit UNVERIFIED -> PENDING)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "businessName", "defaultCurrency", "kycStatus", "createdAt", "updatedAt"]
+    },
+    "CurrencyWallet": {
+      "title": "CurrencyWallet",
+      "description": "Internal marketing budget pool denominated in NGN, CNY, or USD (minor units).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["NGN", "CNY", "USD"],
+          "description": "ISO 4217 currency code matching document ID."
+        },
+        "label": {
+          "type": "string",
+          "description": "Corridor or campaign pool label."
+        },
+        "balanceMinor": {
+          "type": "integer",
+          "description": "Current internal pool balance in minor units (kobo, fen, or cents)."
+        },
+        "monthlyBudgetMinor": {
+          "type": "integer",
+          "description": "Target monthly marketing allocation in minor units."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "currency", "label", "balanceMinor", "monthlyBudgetMinor", "createdAt", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Multi-currency marketing expense, allocation, inflow, or FX conversion log entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["CONVERT", "ALLOCATE", "EXPENSE", "INFLOW", "TRANSFER"],
+          "description": "Ledger transaction classification."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short entry summary."
+        },
+        "corridor": {
+          "type": "string",
+          "description": "Currency pair or trade corridor label (e.g. NGN -> CNY)."
+        },
+        "sourceCurrency": {
+          "type": "string",
+          "enum": ["NGN", "CNY", "USD"],
+          "description": "Origin currency code."
+        },
+        "sourceAmountMinor": {
+          "type": "integer",
+          "description": "Origin amount in minor units."
+        },
+        "targetCurrency": {
+          "type": "string",
+          "enum": ["NGN", "CNY", "USD"],
+          "description": "Destination currency code."
+        },
+        "targetAmountMinor": {
+          "type": "integer",
+          "description": "Destination amount in minor units."
+        },
+        "rateApplied": {
+          "type": "number",
+          "description": "FX conversion rate applied when recording the entry."
+        },
+        "category": {
+          "type": "string",
+          "description": "Marketing or trade category label."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional reference note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "type", "title", "corridor", "sourceCurrency", "sourceAmountMinor", "targetCurrency", "targetAmountMinor", "rateApplied", "category", "createdAt", "updatedAt"]
+    },
+    "KycProfile": {
+      "title": "KycProfile",
+      "description": "Business compliance verification profile metadata for international marketing workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Authorized representative name."
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Registered trading or marketing business name."
+        },
+        "businessCountry": {
+          "type": "string",
+          "description": "Primary country of operation."
+        },
+        "registrationRef": {
+          "type": "string",
+          "description": "Non-sensitive workspace or business reference code."
+        },
+        "corridorFocus": {
+          "type": "string",
+          "description": "Primary international trade corridor."
+        },
+        "documentType": {
+          "type": "string",
+          "enum": ["BUSINESS_CERT", "TRADE_LICENSE", "TAX_CLEARANCE", "PASSPORT_PREVIEW"],
+          "description": "Type of supporting compliance record attached locally."
+        },
+        "documentFileName": {
+          "type": "string",
+          "description": "Optional local filename chosen via Android Photo Picker."
+        },
+        "verificationStage": {
+          "type": "string",
+          "enum": ["DRAFT", "SUBMITTED"],
+          "description": "Submission stage of the compliance profile."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "fullName", "businessName", "businessCountry", "registrationRef", "corridorFocus", "documentType", "verificationStage", "createdAt", "updatedAt"]
+    },
+    "VirtualCardRequest": {
+      "title": "VirtualCardRequest",
+      "description": "Simulated virtual marketing campaign card application stored in user workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "label": { "type": "string", "description": "Campaign or team label for the virtual card." },
+        "currency": { "type": "string", "enum": ["NGN", "CNY", "USD"], "description": "Card denomination currency." },
+        "monthlyLimitMinor": { "type": "integer", "description": "Planned monthly spend limit in minor units." },
+        "purpose": { "type": "string", "enum": ["DIGITAL_ADS", "SUPPLIER_PAY", "SAAS_TOOLS", "TRAVEL_EVENTS"], "description": "Planned marketing spend purpose." },
+        "holderName": { "type": "string", "description": "Workspace cardholder label." },
+        "lastFour": { "type": "string", "description": "Decorative 4-digit preview identifier (not a real PAN)." },
+        "status": { "type": "string", "enum": ["REQUESTED", "PAUSED"], "description": "Card request lifecycle state." },
+        "notes": { "type": "string", "description": "Optional workspace memo." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "label", "currency", "monthlyLimitMinor", "purpose", "holderName", "lastFour", "status", "createdAt", "updatedAt"]
+    },
+    "TransferRecipient": {
+      "title": "TransferRecipient",
+      "description": "Saved non-bank marketing supplier or agency reference for transfer drafts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Recipient or partner name." },
+        "roleLabel": { "type": "string", "description": "Role or corridor label." },
+        "currency": { "type": "string", "enum": ["NGN", "CNY", "USD"], "description": "Preferred settlement currency." },
+        "referenceTag": { "type": "string", "description": "Non-sensitive workspace reference tag." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "name", "roleLabel", "currency", "referenceTag", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user workspace profile and preferences."
+    },
+    "/users/{userId}/wallets/{currency}": {
+      "schema": { "$ref": "#/entities/CurrencyWallet" },
+      "description": "Per-user NGN, CNY, and USD marketing budget pools."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Per-user multi-currency ledger entries and FX conversions."
+    },
+    "/users/{userId}/kyc/{docId}": {
+      "schema": { "$ref": "#/entities/KycProfile" },
+      "description": "Per-user compliance verification dossier metadata (document ID 'profile')."
+    },
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/VirtualCardRequest" },
+      "description": "Per-user virtual campaign card requests (simulated budget planning cards)."
+    },
+    "/users/{userId}/recipients/{recipientId}": {
+      "schema": { "$ref": "#/entities/TransferRecipient" },
+      "description": "Per-user saved marketing supplier/agency transfer contacts (non-bank workspace references)."
+    }
+  }
+}

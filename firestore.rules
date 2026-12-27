@@ -1,0 +1,248 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isCurrency(value) {
+      return value in ['NGN', 'CNY', 'USD'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        isCurrency(data.defaultCurrency) &&
+        data.kycStatus in ['UNVERIFIED', 'PENDING'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWallet(data, userId, currency) {
+      return data.userId is string && data.userId == userId &&
+        data.currency is string && data.currency == currency &&
+        isCurrency(data.currency) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+        data.balanceMinor is int && data.balanceMinor >= 0 && data.balanceMinor <= 10000000000000 &&
+        data.monthlyBudgetMinor is int && data.monthlyBudgetMinor >= 0 && data.monthlyBudgetMinor <= 10000000000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLedgerEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.type in ['CONVERT', 'ALLOCATE', 'EXPENSE', 'INFLOW', 'TRANSFER'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.corridor is string && data.corridor.size() >= 1 && data.corridor.size() <= 40 &&
+        isCurrency(data.sourceCurrency) &&
+        data.sourceAmountMinor is int && data.sourceAmountMinor > 0 && data.sourceAmountMinor <= 10000000000000 &&
+        isCurrency(data.targetCurrency) &&
+        data.targetAmountMinor is int && data.targetAmountMinor > 0 && data.targetAmountMinor <= 10000000000000 &&
+        data.rateApplied is number && data.rateApplied > 0 && data.rateApplied <= 1000000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidKycProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 100 &&
+        data.businessCountry is string && data.businessCountry.size() >= 2 && data.businessCountry.size() <= 60 &&
+        data.registrationRef is string && data.registrationRef.size() >= 2 && data.registrationRef.size() <= 40 &&
+        data.corridorFocus is string && data.corridorFocus.size() >= 2 && data.corridorFocus.size() <= 80 &&
+        data.documentType in ['BUSINESS_CERT', 'TRADE_LICENSE', 'TAX_CLEARANCE', 'PASSPORT_PREVIEW'] &&
+        (!('documentFileName' in data) || (data.documentFileName is string && data.documentFileName.size() <= 120)) &&
+        data.verificationStage in ['DRAFT', 'SUBMITTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCardRequest(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.label is string && data.label.size() >= 2 && data.label.size() <= 50 &&
+        isCurrency(data.currency) &&
+        data.monthlyLimitMinor is int && data.monthlyLimitMinor > 0 && data.monthlyLimitMinor <= 10000000000000 &&
+        data.purpose in ['DIGITAL_ADS', 'SUPPLIER_PAY', 'SAAS_TOOLS', 'TRAVEL_EVENTS'] &&
+        data.holderName is string && data.holderName.size() >= 2 && data.holderName.size() <= 60 &&
+        data.lastFour is string && data.lastFour.matches('^[0-9]{4}$') &&
+        data.status in ['REQUESTED', 'PAUSED'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecipient(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+        data.roleLabel is string && data.roleLabel.size() >= 2 && data.roleLabel.size() <= 40 &&
+        isCurrency(data.currency) &&
+        data.referenceTag is string && data.referenceTag.size() >= 2 && data.referenceTag.size() <= 40 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'businessName', 'defaultCurrency', 'kycStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'businessName', 'email', 'defaultCurrency', 'kycStatus', 'createdAt', 'updatedAt']) &&
+        incoming().kycStatus == 'UNVERIFIED' &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (incoming().kycStatus == existing().kycStatus || (existing().kycStatus == 'UNVERIFIED' && incoming().kycStatus == 'PENDING')) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'businessName', 'email', 'defaultCurrency', 'kycStatus', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Currency Wallets Subcollection (NGN, CNY, USD)
+      match /wallets/{currency} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isCurrency(currency);
+
+        allow create: if isOwner(userId) &&
+          isCurrency(currency) &&
+          incoming().keys().hasAll(['userId', 'currency', 'label', 'balanceMinor', 'monthlyBudgetMinor', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'currency', 'label', 'balanceMinor', 'monthlyBudgetMinor', 'createdAt', 'updatedAt']) &&
+          isValidWallet(incoming(), userId, currency);
+
+        allow update: if isOwner(userId) &&
+          isCurrency(currency) &&
+          isValidWallet(incoming(), userId, currency) &&
+          incoming().userId == existing().userId &&
+          incoming().currency == existing().currency &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'balanceMinor', 'monthlyBudgetMinor', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isCurrency(currency);
+      }
+
+      // Multi-Currency Ledger Transactions Subcollection
+      match /transactions/{transactionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(transactionId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(transactionId) &&
+          incoming().keys().hasAll(['userId', 'type', 'title', 'corridor', 'sourceCurrency', 'sourceAmountMinor', 'targetCurrency', 'targetAmountMinor', 'rateApplied', 'category', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'type', 'title', 'corridor', 'sourceCurrency', 'sourceAmountMinor', 'targetCurrency', 'targetAmountMinor', 'rateApplied', 'category', 'note', 'createdAt', 'updatedAt']) &&
+          isValidLedgerEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(transactionId) &&
+          isValidLedgerEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'note', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      // Business Compliance Verification Subcollection
+      match /kyc/{docId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && docId == 'profile';
+
+        allow create: if isOwner(userId) &&
+          docId == 'profile' &&
+          incoming().keys().hasAll(['userId', 'fullName', 'businessName', 'businessCountry', 'registrationRef', 'corridorFocus', 'documentType', 'verificationStage', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'fullName', 'businessName', 'businessCountry', 'registrationRef', 'corridorFocus', 'documentType', 'documentFileName', 'verificationStage', 'createdAt', 'updatedAt']) &&
+          isValidKycProfile(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          docId == 'profile' &&
+          isValidKycProfile(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'businessName', 'businessCountry', 'registrationRef', 'corridorFocus', 'documentType', 'documentFileName', 'verificationStage', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && docId == 'profile';
+      }
+
+      // Virtual Campaign Card Requests Subcollection
+      match /cards/{cardId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(cardId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(cardId) &&
+          incoming().keys().hasAll(['userId', 'label', 'currency', 'monthlyLimitMinor', 'purpose', 'holderName', 'lastFour', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'label', 'currency', 'monthlyLimitMinor', 'purpose', 'holderName', 'lastFour', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().status == 'REQUESTED' &&
+          isValidCardRequest(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(cardId) &&
+          isValidCardRequest(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().lastFour == existing().lastFour &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'monthlyLimitMinor', 'purpose', 'status', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      // Saved Transfer Contacts Subcollection (non-sensitive workspace references)
+      match /recipients/{recipientId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(recipientId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(recipientId) &&
+          incoming().keys().hasAll(['userId', 'name', 'roleLabel', 'currency', 'referenceTag', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'roleLabel', 'currency', 'referenceTag', 'createdAt', 'updatedAt']) &&
+          isValidRecipient(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(recipientId) &&
+          isValidRecipient(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'roleLabel', 'currency', 'referenceTag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(recipientId);
+      }
+    }
+  }
+}
